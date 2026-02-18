@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片字幕生成器</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        h1 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .file-input-wrapper {
+            margin-bottom: 20px;
+        }
+
+        input[type="file"] {
+            display: block;
+            margin-top: 5px;
+        }
+
+        label {
+            font-weight: 500;
+            margin-right: 5px;
+        }
+
+        input[type="number"], input[type="text"], input[type="color"] {
+            padding: 5px 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        input[type="number"] {
+            width: 60px;
+        }
+
+        .color-input-group {
+            display: flex;
+            align-items: center;
+        }
+
+        input[type="color"] {
+            width: 40px;
+            height: 30px;
+            padding: 0;
+            border: none;
+            background: none;
+            cursor: pointer;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+            line-height: 1.5;
+            resize: vertical;
+            margin-bottom: 20px;
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+
+        .btn-group {
+            margin-bottom: 30px;
+            display: flex;
+            gap: 15px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            color: white;
+            font-weight: 500;
+        }
+
+        .btn-primary {
+            background-color: #4CAF50; /* Green */
+        }
+
+        .btn-primary:hover {
+            background-color: #45a049;
+        }
+
+        .btn-success {
+            background-color: #4CAF50; /* Green */
+        }
+        
+        .btn-success:hover {
+             background-color: #45a049;
+        }
+
+        #preview-container {
+            width: 100%;
+            text-align: center;
+            background-color: #f9f9f9;
+            border: 1px dashed #ddd;
+            min-height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        canvas {
+            max-width: 100%;
+            height: auto;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        .helper-text {
+            color: #888;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>图片字幕生成器</h1>
+
+    <div class="file-input-wrapper">
+        <input type="file" id="imageInput" accept="image/*">
+    </div>
+
+    <div class="control-group">
+        <div>
+            <label for="sliceHeight">字幕高度(px):</label>
+            <input type="number" id="sliceHeight" value="60">
+        </div>
+        <div>
+            <label for="fontSize">字体大小(px):</label>
+            <input type="number" id="fontSize" value="32">
+        </div>
+        <div class="color-input-group">
+            <label for="fontColor">字体颜色:</label>
+            <input type="color" id="fontColor" value="#ffffff">
+        </div>
+        <div class="color-input-group">
+            <label for="strokeColor">轮廓颜色:</label>
+            <input type="color" id="strokeColor" value="#000000">
+        </div>
+        <div>
+             <label for="strokeWidth">轮廓粗细(px):</label>
+             <input type="number" id="strokeWidth" value="2">
+        </div>
+        <div>
+             <label for="shadowOpacity">背景阴影浓度(0-1):</label>
+             <input type="number" id="shadowOpacity" value="0.6" step="0.1" min="0" max="1">
+        </div>
+    </div>
+
+    <textarea id="subtitleText" placeholder="在此输入字幕，每一行对应一张截图拼接。
+例如：
+别吵
+我在给自己写钓鱼网站呢
+对，这年头
+咱们猫咪都能自己写代码了"></textarea>
+
+    <div class="btn-group">
+        <button class="btn btn-primary" id="generateBtn">生成字幕图片</button>
+        <button class="btn btn-success" id="saveBtn">保存图片</button>
+    </div>
+
+    <div id="preview-container">
+        <span class="helper-text">请上传图片并点击生成按钮</span>
+    </div>
+</div>
+
+<script>
+    const imageInput = document.getElementById('imageInput');
+    const sliceHeightInput = document.getElementById('sliceHeight');
+    const fontSizeInput = document.getElementById('fontSize');
+    const fontColorInput = document.getElementById('fontColor');
+    const strokeColorInput = document.getElementById('strokeColor');
+    const strokeWidthInput = document.getElementById('strokeWidth');
+    const shadowOpacityInput = document.getElementById('shadowOpacity');
+    const subtitleText = document.getElementById('subtitleText');
+    const generateBtn = document.getElementById('generateBtn');
+    const saveBtn = document.getElementById('saveBtn');
+    const previewContainer = document.getElementById('preview-container');
+
+    let originalImage = null;
+    let generatedCanvas = null;
+
+    // 监听图片上传
+    imageInput.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const img = new Image();
+            img.onload = function() {
+                originalImage = img;
+                // 默认设置字幕高度为图片的 10%
+                sliceHeightInput.value = Math.floor(img.height * 0.12);
+                // 默认字体大小
+                fontSizeInput.value = Math.floor(img.height * 0.05);
+                
+                // 简单预览原图
+                previewContainer.innerHTML = '';
+                img.style.maxWidth = '100%';
+                img.style.height = 'auto';
+                previewContainer.appendChild(img);
+            }
+            img.src = event.target.result;
+        }
+        reader.readAsDataURL(file);
+    });
+
+    // 生成图片逻辑
+    generateBtn.addEventListener('click', function() {
+        if (!originalImage) {
+            alert('请先选择一张图片！');
+            return;
+        }
+
+        const lines = subtitleText.value.split('\n'); // 不过滤空行，允许用户通过空行制造无字幕切片
+        // 过滤掉末尾的空行，避免不必要的切片，但保留中间的空行
+        while (lines.length > 0 && lines[lines.length - 1].trim() === '') {
+            lines.pop();
+        }
+        
+        if (lines.length === 0) {
+            alert('请输入字幕内容！');
+            return;
+        }
+
+        const sliceHeight = parseInt(sliceHeightInput.value) || 50;
+        const fontSize = parseInt(fontSizeInput.value) || 20;
+        const fontColor = fontColorInput.value;
+        const strokeColor = strokeColorInput.value;
+        const strokeWidth = parseInt(strokeWidthInput.value) || 2;
+        const shadowOpacity = parseFloat(shadowOpacityInput.value) || 0;
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // 计算画布总大小
+        // 规则：
+        // 1. 顶部保留完整原图（包含第一句字幕）
+        // 2. 下方拼接 (lines.length - 1) 个切片
+        // 总高度 = 原图高度 + (lines.length - 1) * sliceHeight
+        // 如果只有1行字幕，则高度 = 原图高度
+        
+        // 修正逻辑：根据PRD 3.5 推荐算法
+        // 第1行字幕渲染在顶部完整原图的底部
+        // 第2行字幕渲染在第1个切片上 (原图底部切片)
+        // ...
+        
+        const extraSlicesCount = Math.max(0, lines.length - 1);
+        const totalHeight = originalImage.height + extraSlicesCount * sliceHeight;
+
+        canvas.width = originalImage.width;
+        canvas.height = totalHeight;
+
+        // 1. 绘制顶部完整原图
+        ctx.drawImage(originalImage, 0, 0);
+
+        // 设置文字样式
+        ctx.font = `${fontSize}px sans-serif`; // 可以优化字体选择
+        ctx.fillStyle = fontColor;
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = strokeWidth;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle'; // 垂直居中
+
+        // 2. 绘制第一句字幕 (在原图区域底部)
+        // 字幕中心位置 y = 原图高度 - (字幕切片高度 / 2)
+        // 或者让用户指定位置？为了简单，默认放在底部切片区域的中心
+        const firstLineY = originalImage.height - (sliceHeight / 2);
+        
+        // 绘制第一句字幕背景阴影
+        if (shadowOpacity > 0) {
+            drawGradientShadow(ctx, 0, originalImage.height - sliceHeight, canvas.width, sliceHeight, shadowOpacity);
+        }
+
+        if (lines[0]) {
+            drawTextWithStroke(ctx, lines[0], canvas.width / 2, firstLineY);
+        }
+
+        // 3. 绘制后续切片和字幕
+        for (let i = 1; i < lines.length; i++) {
+            const line = lines[i];
+            
+            // 目标绘制位置 (y)
+            const destY = originalImage.height + (i - 1) * sliceHeight;
+            
+            // 从原图截取底部
+            // sourceX = 0
+            // sourceY = originalImage.height - sliceHeight
+            // sourceW = originalImage.width
+            // sourceH = sliceHeight
+            ctx.drawImage(
+                originalImage,
+                0, originalImage.height - sliceHeight, originalImage.width, sliceHeight, // Source
+                0, destY, originalImage.width, sliceHeight // Destination
+            );
+
+            // 绘制切片背景阴影
+            if (shadowOpacity > 0) {
+                drawGradientShadow(ctx, 0, destY, canvas.width, sliceHeight, shadowOpacity);
+            }
+
+            // 在切片中心绘制文字
+            // y = destY + (sliceHeight / 2)
+            const textY = destY + (sliceHeight / 2);
+            if (line) {
+                drawTextWithStroke(ctx, line, canvas.width / 2, textY);
+            }
+        }
+
+        generatedCanvas = canvas;
+        previewContainer.innerHTML = '';
+        previewContainer.appendChild(canvas);
+    });
+
+    function drawGradientShadow(ctx, x, y, width, height, opacity) {
+        // 创建线性渐变：从上到下，透明 -> 黑色
+        const gradient = ctx.createLinearGradient(x, y, x, y + height);
+        gradient.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        gradient.addColorStop(0.4, `rgba(0, 0, 0, ${opacity * 0.5})`);
+        gradient.addColorStop(1, `rgba(0, 0, 0, ${opacity})`);
+        
+        ctx.fillStyle = gradient;
+        ctx.fillRect(x, y, width, height);
+        
+        // 恢复文字颜色 (因为 fillRect 改变了 fillStyle)
+        // 注意：这里需要重新设置回文字颜色，或者在 drawTextWithStroke 中设置
+        // 由于 drawTextWithStroke 没有设置 fillStyle (依赖外部)，我们需要在这里恢复，或者让 drawTextWithStroke 自己处理
+    }
+
+    function drawTextWithStroke(ctx, text, x, y) {
+        // 重新确保样式正确 (因为 shadow 可能会改变 fillStyle)
+        const fontColor = document.getElementById('fontColor').value;
+        const strokeColor = document.getElementById('strokeColor').value;
+        const strokeWidth = parseInt(document.getElementById('strokeWidth').value) || 2;
+        
+        ctx.fillStyle = fontColor;
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = strokeWidth;
+
+        ctx.strokeText(text, x, y);
+        ctx.fillText(text, x, y);
+    }
+
+    // 保存图片逻辑
+    saveBtn.addEventListener('click', function() {
+        if (!generatedCanvas) {
+            alert('请先生成图片！');
+            return;
+        }
+
+        // 创建下载链接
+        const link = document.createElement('a');
+        link.download = 'subtitle-image.png';
+        link.href = generatedCanvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    });
+</script>
+
+</body>
+</html>
